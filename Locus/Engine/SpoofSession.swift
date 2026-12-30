@@ -186,7 +186,6 @@ final class SpoofSession: ObservableObject {
         guard pairing.hasPairingFile, coordinates.count >= 2 else { return }
         routeTask?.cancel()
         stopJoystick()
-        let mode = travelMode
         routeTask = Task { [weak self] in
             guard let self else { return }
             var previous = coordinates[0]
@@ -200,6 +199,7 @@ final class SpoofSession: ObservableObject {
                 let initialSpeed = max(5.0 / 3.6, self.speedKmh / 3.6)
                 let initialStepMeters: CLLocationDistance = min(12, max(4, initialSpeed * 0.5))
                 let steps = max(1, Int(ceil(distance / initialStepMeters)))
+                let segmentStepDistance = distance / Double(steps)
                 for i in 1...steps {
                     if Task.isCancelled { break }
                     let t = Double(i) / Double(steps)
@@ -209,9 +209,7 @@ final class SpoofSession: ObservableObject {
                     )
                     // Read the published value every step so speed changes take effect mid-route.
                     let speed = max(5.0 / 3.6, self.speedKmh / 3.6) * Double.random(in: 0.98...1.02)
-                    let stepMeters = CLLocation(latitude: previous.latitude, longitude: previous.longitude)
-                        .distance(from: CLLocation(latitude: coord.latitude, longitude: coord.longitude))
-                    let delay = stepMeters / speed
+                    let delay = segmentStepDistance / speed
                     try? await Task.sleep(nanoseconds: UInt64(max(0.01, delay) * 1_000_000_000))
                     await MainActor.run {
                         self.apply(coord, pairing: pairing, markRecent: false)
