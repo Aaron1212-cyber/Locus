@@ -42,6 +42,22 @@ struct RoutePlannerSheet: View {
                     .disabled(isRouting)
                 }
 
+                Section("Movement speed") {
+                    LabeledContent("Speed", value: "\(Int(session.speedKmh.rounded())) km/h")
+                    Slider(value: $session.speedKmh, in: 5...1200, step: 1)
+                        .accessibilityLabel("Movement speed")
+                    HStack {
+                        Text("5 km/h")
+                        Spacer()
+                        Text("1,200 km/h")
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    Text("This speed is shared by route playback and joystick movement. You can adjust it while either is running.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+
                 Section("Play / draw / GPX") {
                     Button {
                         onUseDrawn()
@@ -60,7 +76,7 @@ struct RoutePlannerSheet: View {
                 }
 
                 Section {
-                    Text("Routes follow Apple Maps roads/footpaths for the selected travel mode. Speed gets light random variation so motion looks less robotic.")
+                    Text("Routes follow Apple Maps roads/footpaths for the selected travel mode. Movement uses your shared speed setting with slight variation.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
