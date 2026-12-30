@@ -1,4 +1,5 @@
 name: Build Locus IPA
+# Builds the PR head on macOS and publishes an unsigned IPA artifact.
 
 on:
   push:
