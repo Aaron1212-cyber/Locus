@@ -1,6 +1,8 @@
 name: Build Locus IPA
 
 on:
+  push:
+    branches: [feature/adjustable-speed-control]
   pull_request:
     branches: [main]
   workflow_dispatch:
