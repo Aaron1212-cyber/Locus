@@ -74,6 +74,8 @@ final class SpoofSession: ObservableObject {
     @Published var pin: CLLocationCoordinate2D?
     @Published var simulated: CLLocationCoordinate2D?
     @Published var travelMode: TravelMode = .walk
+    /// Shared movement speed for route playback and joystick, in km/h.
+    @Published var speedKmh: Double = 5
     @Published var mapStyleIndex: Int = 0
     @Published var lastError: String?
     @Published var isBusy = false
@@ -195,10 +197,9 @@ final class SpoofSession: ObservableObject {
                 if Task.isCancelled { break }
                 let distance = CLLocation(latitude: previous.latitude, longitude: previous.longitude)
                     .distance(from: CLLocation(latitude: next.latitude, longitude: next.longitude))
-                var speed = mode.baseSpeed * Double.random(in: 0.88...1.12)
-                speed = max(0.8, speed)
-                let stepMeters: CLLocationDistance = min(12, max(4, speed * 0.5))
-                let steps = max(1, Int(ceil(distance / stepMeters)))
+                let initialSpeed = max(5.0 / 3.6, self.speedKmh / 3.6)
+                let initialStepMeters: CLLocationDistance = min(12, max(4, initialSpeed * 0.5))
+                let steps = max(1, Int(ceil(distance / initialStepMeters)))
                 for i in 1...steps {
                     if Task.isCancelled { break }
                     let t = Double(i) / Double(steps)
@@ -206,8 +207,12 @@ final class SpoofSession: ObservableObject {
                         latitude: previous.latitude + (next.latitude - previous.latitude) * t,
                         longitude: previous.longitude + (next.longitude - previous.longitude) * t
                     )
+                    // Read the published value every step so speed changes take effect mid-route.
+                    let speed = max(5.0 / 3.6, self.speedKmh / 3.6) * Double.random(in: 0.98...1.02)
+                    let stepMeters = CLLocation(latitude: previous.latitude, longitude: previous.longitude)
+                        .distance(from: CLLocation(latitude: coord.latitude, longitude: coord.longitude))
                     let delay = stepMeters / speed
-                    try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+                    try? await Task.sleep(nanoseconds: UInt64(max(0.01, delay) * 1_000_000_000))
                     await MainActor.run {
                         self.apply(coord, pairing: pairing, markRecent: false)
                     }
@@ -329,7 +334,8 @@ final class SpoofSession: ObservableObject {
         guard magnitude > 0.08 else { return }
         let nx = joystickVector.dx / magnitude
         let ny = -joystickVector.dy / magnitude
-        let speed = travelMode.baseSpeed * min(1.0, magnitude) * Double.random(in: 0.9...1.1)
+        // The shared speed setting also controls joystick movement.
+        let speed = (speedKmh / 3.6) * min(1.0, magnitude) * Double.random(in: 0.98...1.02)
         let dt = 0.25
         let meters = speed * dt
         let next = offset(coordinate: current, eastMeters: nx * meters, northMeters: ny * meters)
